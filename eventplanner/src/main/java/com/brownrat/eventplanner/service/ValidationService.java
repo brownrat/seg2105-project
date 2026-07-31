@@ -62,7 +62,7 @@ public class ValidationService {
 		    );
 		}
 	}
-	
+	 
 	private void validateAttendees(Event event)
 			throws ValidationException {
 		for (Attendee attendee : event.getAttendees()) {
