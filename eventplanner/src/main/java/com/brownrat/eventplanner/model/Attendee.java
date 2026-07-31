@@ -5,7 +5,6 @@ import java.util.Objects;
 public class Attendee {
 
     private String name;
-
     private String email;
 
     public Attendee() {
@@ -16,11 +15,41 @@ public class Attendee {
         this.email = email;
     }
 
-    // getters and setters
+    public String getName() {
+        return name;
+    }
 
-    // equals()
+    public void setName(String name) {
+        this.name = name;
+    }
 
-    // hashCode()
+    public String getEmail() {
+        return email;
+    }
 
-    // toString()
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) return true;
+        if (!(obj instanceof Attendee other)) return false;
+
+        return Objects.equals(name, other.name)
+                && Objects.equals(email, other.email);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(name, email);
+    }
+
+    @Override
+    public String toString() {
+        if (email == null || email.isBlank()) {
+            return name;
+        }
+        return name + " <" + email + ">";
+    }
 }
