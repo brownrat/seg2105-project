@@ -11,6 +11,7 @@ import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Separator;
+import javafx.scene.control.TextField;
 import javafx.scene.control.ToolBar;
 import javafx.scene.layout.BorderPane;
 
@@ -40,6 +41,9 @@ public class MainWindow extends BorderPane {
     private CalendarView calendarView;
     
     private Event selectedEvent;
+    
+    private TextField searchField;
+    private Button clearSearchButton;
 
     public MainWindow() {
 
@@ -73,19 +77,44 @@ public class MainWindow extends BorderPane {
         editButton = new Button("Edit");
         deleteButton = new Button("Delete");
 
+        searchField = new TextField();
+        searchField.setPromptText("Search events...");
+
+        clearSearchButton = new Button("Clear");
+
         editButton.setDisable(true);
         deleteButton.setDisable(true);
 
-        ToolBar toolBar =
-                new ToolBar(
-                        newButton,
-                        editButton,
-                        deleteButton
-                );
+        ToolBar toolBar = new ToolBar(
+                newButton,
+                editButton,
+                deleteButton,
+                new Separator(),
+                new Label("Search:"),
+                searchField,
+                clearSearchButton
+        );
         
+        // button functions
         newButton.setOnAction(e -> createNewEvent());
         editButton.setOnAction(e -> editSelectedEvent());
         deleteButton.setOnAction(e -> deleteSelectedEvent());
+        
+        // search functions
+        searchField.setOnAction(e ->
+        refreshCalendar(searchField.getText())
+        		);
+        
+        clearSearchButton.setOnAction(e -> {
+
+            searchField.clear();
+
+            refreshCalendar();
+        });
+        
+        searchField.textProperty().addListener((obs, oldValue, newValue) ->
+        refreshCalendar(newValue)
+        		);
 
         VBox top = new VBox(getTop(), toolBar);
 
@@ -152,12 +181,22 @@ public class MainWindow extends BorderPane {
     }
     
     private void refreshCalendar() {
+        refreshCalendar(null);
+    }
+    
+    private void refreshCalendar(String searchText) {
 
         // Remove the existing entries
         calendar.clear();
 
         // Load all events from the database
-        List<Event> events = eventService.getAllEvents();
+        List<Event> events;
+
+        if (searchText == null || searchText.isBlank()) {
+            events = eventService.getAllEvents();
+        } else {
+            events = eventService.searchEvents(searchText);
+        }
 
         for (Event event : events) {
 
