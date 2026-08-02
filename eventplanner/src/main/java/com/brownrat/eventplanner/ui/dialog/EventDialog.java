@@ -41,7 +41,10 @@ public class EventDialog extends Dialog<Event> {
 
     private final ListView<Attendee> attendeeList =
             new ListView<>(FXCollections.observableArrayList());
+    
+    private Event originalEvent;
 
+    // constructor for creating a new event
     public EventDialog() {
 
         setTitle("New Event");
@@ -164,6 +167,71 @@ public class EventDialog extends Dialog<Event> {
             event.getAttendees().addAll(attendeeList.getItems());
 
             return event;
+        });
+    }
+    
+    // editing an existing event
+    public EventDialog(Event event) {
+    	// call default constructor
+    	this();
+    	
+    	// change title
+        setTitle("Edit Event");
+    	
+        // store original event
+    	this.originalEvent = event;
+
+        // populate fields with the selected event
+    	nameField.setText(event.getName());
+
+    	datePicker.setValue(event.getDate());
+
+    	startHour.getValueFactory().setValue(event.getStartTime().getHour());
+    	startMinute.getValueFactory().setValue(event.getStartTime().getMinute());
+
+    	endHour.getValueFactory().setValue(event.getEndTime().getHour());
+    	endMinute.getValueFactory().setValue(event.getEndTime().getMinute());
+
+    	locationField.setText(event.getLocation());
+
+    	attendeeList.getItems().addAll(event.getAttendees());
+
+    	// return result
+        setResultConverter(button -> {
+
+            if (button != ButtonType.OK) {
+                return null;
+            }
+            
+	    	Event result;
+	
+	    	if (originalEvent == null) {
+	    	    result = new Event();
+	    	} else {
+	    	    result = new Event();
+	    	    result.setId(originalEvent.getId());
+	    	}
+
+            result.setName(nameField.getText());
+
+            LocalDate date = datePicker.getValue();
+            result.setDate(date);
+
+            result.setStartTime(
+                    LocalTime.of(
+                            startHour.getValue(),
+                            startMinute.getValue()));
+
+            result.setEndTime(
+                    LocalTime.of(
+                            endHour.getValue(),
+                            endMinute.getValue()));
+
+            result.setLocation(locationField.getText());
+            
+            result.getAttendees().addAll(attendeeList.getItems());
+
+            return result;
         });
     }
 }
