@@ -6,6 +6,7 @@ import javafx.geometry.Insets;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
@@ -15,6 +16,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.ToolBar;
 import javafx.scene.layout.BorderPane;
 
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -33,14 +35,10 @@ public class MainWindow extends BorderPane {
     private final EventService eventService;
 
     private Button newButton;
-    private Button editButton;
-    private Button deleteButton;
 
     private Label statusLabel;
     private final Calendar calendar = new Calendar("Events");
     private CalendarView calendarView;
-    
-    private Event selectedEvent;
     
     private TextField searchField;
     private Button clearSearchButton;
@@ -74,21 +72,14 @@ public class MainWindow extends BorderPane {
     private void createToolbar() {
 
         newButton = new Button("New Event");
-        editButton = new Button("Edit");
-        deleteButton = new Button("Delete");
 
         searchField = new TextField();
         searchField.setPromptText("Search events...");
 
         clearSearchButton = new Button("Clear");
 
-        editButton.setDisable(true);
-        deleteButton.setDisable(true);
-
         ToolBar toolBar = new ToolBar(
                 newButton,
-                editButton,
-                deleteButton,
                 new Separator(),
                 new Label("Search:"),
                 searchField,
@@ -97,8 +88,6 @@ public class MainWindow extends BorderPane {
         
         // button functions
         newButton.setOnAction(e -> createNewEvent());
-        editButton.setOnAction(e -> editSelectedEvent());
-        deleteButton.setOnAction(e -> deleteSelectedEvent());
         
         // search functions
         searchField.setOnAction(e ->
@@ -125,40 +114,70 @@ public class MainWindow extends BorderPane {
         
         calendarView = new CalendarView();
         
-        calendarView.setEntryDetailsCallback(parameter -> {
+        calendarView.setEntryFactory(parameter -> {
 
-            Entry<?> entry = parameter.getEntry();
+            Event event = new Event();
 
-            int id = Integer.parseInt(entry.getId());
+            ZonedDateTime dateTime = parameter.getZonedDateTime();
 
-            Event event = eventService.getEvent(id);
-            
-            selectedEvent = event;
-
-            editButton.setDisable(false);
-            deleteButton.setDisable(false);
+            event.setDate(dateTime.toLocalDate());
+            event.setStartTime(dateTime.toLocalTime());
+            event.setEndTime(dateTime.toLocalTime().plusHours(1));
 
             EventDialog dialog = new EventDialog(event);
 
-            dialog.showAndWait().ifPresent(updatedEvent -> {
+            Optional<Event> result = dialog.showAndWait();
 
-                try {
+            if (result.isEmpty()) {
+                return null;
+            }
 
-                    eventService.updateEvent(updatedEvent);
+            Event saved = result.get();
 
-                    refreshCalendar();
+            try {
 
-                    statusLabel.setText("Event updated.");
+                eventService.createEvent(saved);
 
-                } catch (ValidationException ex) {
+                refreshCalendar();
 
-                    statusLabel.setText(ex.getMessage());
-                }
+            } catch (ValidationException ex) {
 
-            });
+                statusLabel.setText(ex.getMessage());
+            }
 
-            // Tell CalendarFX we've handled it ourselves.
+            return null;
+        });
+        
+        calendarView.setEntryDetailsCallback(parameter -> {
+
+            int id = Integer.parseInt(parameter.getEntry().getId());
+
+            Event event = eventService.getEvent(id);
+
+            editEvent(event);
+
             return true;
+        });
+        
+        calendarView.setEntryContextMenuCallback(parameter -> {
+
+            Entry<?> entry = parameter.getEntry();
+
+            ContextMenu menu = new ContextMenu();
+
+            MenuItem editItem = new MenuItem("Edit");
+            MenuItem deleteItem = new MenuItem("Delete");
+
+            int id = Integer.parseInt(entry.getId());
+            Event event = eventService.getEvent(id);
+
+            editItem.setOnAction(e -> editEvent(event));
+
+            deleteItem.setOnAction(e -> deleteEvent(event));
+
+            menu.getItems().addAll(editItem, deleteItem);
+
+            return menu;
         });
 
         calendar.setStyle(Calendar.Style.STYLE1);
@@ -255,18 +274,18 @@ public class MainWindow extends BorderPane {
     }
     
     // edit an existing event
-    private void editSelectedEvent() {
+    private void editEvent(Event event) {
 
-        if (selectedEvent == null)
+        if (event == null)
             return;
 
-        EventDialog dialog = new EventDialog(selectedEvent);
+        EventDialog dialog = new EventDialog(event);
 
-        dialog.showAndWait().ifPresent(event -> {
+        dialog.showAndWait().ifPresent(updatedEvent -> {
 
             try {
 
-                eventService.updateEvent(event);
+                eventService.updateEvent(updatedEvent);
 
                 refreshCalendar();
 
@@ -275,41 +294,32 @@ public class MainWindow extends BorderPane {
             } catch (ValidationException ex) {
 
                 statusLabel.setText(ex.getMessage());
-
             }
 
         });
     }
     
     // delete an event
-    private void deleteSelectedEvent() {
+    private void deleteEvent(Event event) {
 
-        if (selectedEvent == null)
+        if (event == null)
             return;
 
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
 
         alert.setTitle("Delete Event");
 
-        alert.setHeaderText("Delete \"" +
-                selectedEvent.getName() + "\"?");
+        alert.setHeaderText("Delete \"" + event.getName() + "\"?");
 
-        alert.setContentText(
-                "This action cannot be undone.");
+        alert.setContentText("This action cannot be undone.");
 
         Optional<ButtonType> result = alert.showAndWait();
 
-        if (result.isPresent()
-                && result.get() == ButtonType.OK) {
+        if (result.isPresent() && result.get() == ButtonType.OK) {
 
-            eventService.deleteEvent(selectedEvent.getId());
+            eventService.deleteEvent(event.getId());
 
             refreshCalendar();
-
-            selectedEvent = null;
-
-            editButton.setDisable(true);
-            deleteButton.setDisable(true);
 
             statusLabel.setText("Event deleted.");
         }
